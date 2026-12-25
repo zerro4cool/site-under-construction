@@ -1,112 +1,649 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ro">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>MSA</title>
   <style>
-    body {
-      background-color: black;
-      color: white;
-      font-family: sans-serif;
+    :root {
+      --neon: #00ff66;
+      --neon-dim: rgba(0, 255, 102, 0.22);
+      --bg: #040806;
+      --text: #eafff2;
+      --muted: #7aa88c;
+      --danger: #ff3b5c;
+    }
+
+    * {
+      box-sizing: border-box;
       margin: 0;
       padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
       overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #0a1a11 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    /* Subtle cyber grid background */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0, 255, 102, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 102, 0.045) 1px, transparent 1px);
+      background-size: 42px 42px;
+      pointer-events: none;
+      z-index: 0;
     }
 
     .game-area {
       position: relative;
       width: 100vw;
       height: 100vh;
+      z-index: 1;
     }
 
-    .target {
-      width: 15vw;
-      height: 15vw;
-      max-width: 120px;
-      max-height: 120px;
-      min-width: 60px;
-      min-height: 60px;
-      background-color: #00ff00;
-      border-radius: 50%;
+    /* Top HUD */
+    .hud {
       position: absolute;
-      cursor: pointer;
-      transition: all 0.3s ease;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw, 680px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-stats {
       display: flex;
       align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
       justify-content: center;
-      font-weight: bold;
-      font-size: 5vw;
+    }
+
+    .pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(5, 18, 11, 0.82);
+      border: 1px solid rgba(0, 255, 102, 0.35);
+      box-shadow: 0 0 16px rgba(0, 255, 102, 0.12);
+      font-size: clamp(12px, 2.5vw, 14px);
+      color: var(--muted);
+      backdrop-filter: blur(8px);
+    }
+
+    .pill b {
+      color: var(--neon);
+    }
+
+    .progress-track {
+      width: 100%;
+      max-width: 420px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(0, 255, 102, 0.12);
+      overflow: hidden;
+      border: 1px solid rgba(0, 255, 102, 0.22);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00c853, var(--neon));
+      box-shadow: 0 0 12px var(--neon);
+      transition: width 0.28s ease;
     }
 
     .message {
-      position: absolute;
-      top: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      font-size: 5vw;
-      max-width: 90vw;
+      margin-top: 4px;
       text-align: center;
+      font-size: clamp(16px, 3.4vw, 24px);
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: var(--text);
+      text-shadow: 0 0 14px rgba(0, 255, 102, 0.35);
+      min-height: 2.4em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 12px;
+      transition: transform 0.18s ease, color 0.18s ease;
+    }
+
+    .message.taunt {
+      color: #ffd166;
+      transform: scale(1.05);
+    }
+
+    /* Main Target */
+    .target, .decoy {
+      position: absolute;
+      width: var(--size, 96px);
+      height: var(--size, 96px);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(var(--size, 96px) * 0.44);
+      cursor: pointer;
+      transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  top 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  width 0.25s ease,
+                  height 0.25s ease,
+                  transform 0.12s ease;
+      z-index: 5;
+    }
+
+    .target {
+      background: radial-gradient(circle at 35% 35%, #5eff9e 0%, #00e65c 55%, #00993d 100%);
+      border: 2px solid #baffd4;
+      box-shadow:
+        0 0 24px rgba(0, 255, 102, 0.75),
+        0 0 55px rgba(0, 255, 102, 0.28),
+        inset 0 0 14px rgba(255, 255, 255, 0.45);
+      animation: pulseGlow 1.6s ease-in-out infinite;
+    }
+
+    .target:active {
+      transform: scale(0.88);
+    }
+
+    .decoy {
+      background: radial-gradient(circle at 35% 35%, rgba(0, 255, 102, 0.38), rgba(0, 120, 50, 0.28));
+      border: 1.5px dashed rgba(0, 255, 102, 0.55);
+      box-shadow: 0 0 14px rgba(0, 255, 102, 0.22);
+      opacity: 0.78;
+      z-index: 4;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 22px rgba(0, 255, 102, 0.7), 0 0 48px rgba(0, 255, 102, 0.25); }
+      50% { box-shadow: 0 0 34px rgba(0, 255, 102, 0.95), 0 0 72px rgba(0, 255, 102, 0.42); }
+    }
+
+    /* Click particles & floating text */
+    .particle {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--neon);
+      box-shadow: 0 0 10px var(--neon);
+      pointer-events: none;
+      z-index: 8;
+      animation: burst 0.55s ease-out forwards;
+    }
+
+    @keyframes burst {
+      to {
+        transform: translate(var(--dx), var(--dy)) scale(0);
+        opacity: 0;
+      }
+    }
+
+    .float-tag {
+      position: absolute;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffd166;
+      text-shadow: 0 0 10px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+      z-index: 9;
+      animation: floatUp 0.75s ease-out forwards;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+      100% { opacity: 0; transform: translate(-50%, -44px) scale(1.1); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-7px, 4px); }
+      50% { transform: translate(7px, -4px); }
+      75% { transform: translate(-5px, -3px); }
+    }
+
+    .shake {
+      animation: shake 0.28s ease;
+    }
+
+    /* Final Victory Screen */
+    .final-screen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 24px;
+      text-align: center;
+      z-index: 20;
+      animation: fadeIn 0.5s ease forwards;
+    }
+
+    .final-screen.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .logo-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
     }
 
     .logo-final {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      display: none;
-      animation: spin 8s linear infinite;
-      width: 60vw;
-      max-width: 300px;
+      width: min(52vw, 240px);
+      height: auto;
+      filter: drop-shadow(0 0 24px rgba(0, 255, 102, 0.65));
+      animation: spin 9s linear infinite;
     }
 
     @keyframes spin {
-      from { transform: translate(-50%, -50%) rotate(0deg); }
-      to { transform: translate(-50%, -50%) rotate(360deg); }
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .final-card {
+      max-width: 480px;
+      padding: 20px 24px;
+      border-radius: 20px;
+      background: rgba(6, 20, 12, 0.86);
+      border: 1px solid rgba(0, 255, 102, 0.38);
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.65), 0 0 28px rgba(0, 255, 102, 0.14);
+      backdrop-filter: blur(10px);
+    }
+
+    .final-title {
+      font-size: clamp(18px, 4vw, 24px);
+      color: var(--neon);
+      margin-bottom: 10px;
+    }
+
+    .final-joke {
+      font-size: clamp(14px, 2.8vw, 16px);
+      line-height: 1.55;
+      color: var(--text);
+      margin-bottom: 14px;
+    }
+
+    .final-metrics {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+
+    .final-metrics span b {
+      color: #ffd166;
+    }
+
+    .btn-replay {
+      padding: 11px 24px;
+      border-radius: 999px;
+      border: 1.5px solid var(--neon);
+      background: rgba(0, 255, 102, 0.14);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(0, 255, 102, 0.28);
+      transition: all 0.18s ease;
+    }
+
+    .btn-replay:hover {
+      background: var(--neon);
+      color: #031208;
+      box-shadow: 0 0 26px rgba(0, 255, 102, 0.7);
+    }
+
+    .confetti {
+      position: fixed;
+      top: -12px;
+      width: 8px;
+      height: 14px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 25;
+      animation: fall linear forwards;
+    }
+
+    @keyframes fall {
+      to {
+        transform: translateY(106vh) rotate(720deg);
+        opacity: 0.2;
+      }
     }
   </style>
 </head>
 <body>
   <div class="game-area" id="game">
-    <div class="message" id="message">Click pe cerc! Vei castiga ceva in cateva momente! 0/10</div>
-    <div class="target" id="target">🎯</div>
-    <img src="msa.png" class="logo-final" id="logo" alt="MSA Logo">
+    <div class="hud" id="hud">
+      <div class="hud-stats">
+        <div class="pill">Progres: <b id="scoreText">0 / 10</b></div>
+        <div class="pill">Timp: <b id="timeText">0.0s</b></div>
+        <div class="pill">Record: <b id="bestText">--</b></div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="message" id="message">Click pe cerc! Vei castiga ceva legendar in cateva momente!</div>
+    </div>
+
+    <div class="target" id="target" aria-label="target">🎯</div>
+
+    <div class="final-screen" id="finalScreen">
+      <div class="logo-wrap">
+        <img src="msa.png" class="logo-final" id="logo" alt="MSA Logo" />
+      </div>
+      <div class="final-card">
+        <div class="final-title">Misiune indeplinita!</div>
+        <div class="final-joke" id="finalJoke"></div>
+        <div class="final-metrics" id="finalMetrics"></div>
+        <button class="btn-replay" id="replayBtn">Mai pierde timpul o data</button>
+      </div>
+    </div>
   </div>
 
   <script>
-    const target = document.getElementById('target');
-    const message = document.getElementById('message');
-    const logo = document.getElementById('logo');
+    const GOAL = 10;
+    const game = document.getElementById("game");
+    const hud = document.getElementById("hud");
+    const target = document.getElementById("target");
+    const messageEl = document.getElementById("message");
+    const scoreText = document.getElementById("scoreText");
+    const timeText = document.getElementById("timeText");
+    const bestText = document.getElementById("bestText");
+    const progressFill = document.getElementById("progressFill");
+    const finalScreen = document.getElementById("finalScreen");
+    const finalJoke = document.getElementById("finalJoke");
+    const finalMetrics = document.getElementById("finalMetrics");
+    const replayBtn = document.getElementById("replayBtn");
 
-    let clicks = 0;
-    const totalClicks = 10;
+    const STAGE_MESSAGES = [
+      "Click pe cerc! Vei castiga ceva legendar in cateva momente!",
+      "Bun inceput. Continua...",
+      "Prea usor pana acum, nu?",
+      "Se incarca marele premiu...",
+      "Jumatate de drum. Nu renunta acum!",
+      "Parca s-a mai micsorat putin?",
+      "Stai concentrat, devine nervos!",
+      "Inca 3! De ce fuge?!",
+      "Aproape! Prinde-l daca poti!",
+      "ULTIMUL CLICK! Atentie la momeli!"
+    ];
 
-    function moveTarget() {
-      const targetWidth = target.offsetWidth;
-      const targetHeight = target.offsetHeight;
-      const maxX = window.innerWidth - targetWidth;
-      const maxY = window.innerHeight - targetHeight;
-      const randX = Math.random() * maxX;
-      const randY = Math.random() * maxY;
+    const TAUNTS = [
+      "Hopa! Pe langa!",
+      "Prea lent!",
+      "Mai incearca!",
+      "Aproape l-ai prins!",
+      "Fenta de Dristor!"
+    ];
 
-      target.style.left = `${randX}px`;
-      target.style.top = `${randY}px`;
+    const JOKES = [
+      (s) => `Felicitari! Ai pierdut <b>${s} secunde</b> din viata vanand un cerc verde pe internet. Premiul tau: respectul etern al lui Chinezu.`,
+      (s) => `Ai muncit <b>${s} secunde</b> pentru acest logo care se invarte. Nu exista niciun iPhone gratis, dar ai reflexe bune!`,
+      (s) => `Testul de rabdare MSA s-a incheiat in <b>${s} secunde</b>. Esti oficial calificat sa inchizi pagina si sa bei o bere rece.`
+    ];
+
+    let score = 0;
+    let dodgesLeft = 0;
+    let totalDodges = 0;
+    let decoys = [];
+    let startTime = null;
+    let timerId = null;
+    let lastDodgeAt = 0;
+
+    const BEST_KEY = "msa_best_time_v1";
+    function loadBest() {
+      const b = localStorage.getItem(BEST_KEY);
+      bestText.textContent = b ? `${b}s` : "--";
+      return b ? parseFloat(b) : null;
+    }
+    loadBest();
+
+    function getTargetSize() {
+      const base = Math.min(window.innerWidth, window.innerHeight) * 0.16;
+      const clamped = Math.max(64, Math.min(112, base));
+      // Shrink slightly on higher levels
+      const shrink = Math.max(0.66, 1 - score * 0.036);
+      return Math.round(clamped * shrink);
     }
 
-    target.addEventListener('click', () => {
-      clicks++;
-      if (clicks >= totalClicks) {
-        target.style.display = 'none';
-        message.style.display = 'none';
-        logo.style.display = 'block';
-      } else {
-        message.textContent = `Click pe cerc! ${clicks}/${totalClicks}`;
-        moveTarget();
+    function randomCoords(size) {
+      const pad = 18;
+      const topSafe = Math.min(165, window.innerHeight * 0.24);
+      const maxX = Math.max(pad, window.innerWidth - size - pad);
+      const maxY = Math.max(topSafe + pad, window.innerHeight - size - pad);
+      const x = pad + Math.random() * (maxX - pad);
+      const y = topSafe + Math.random() * (maxY - topSafe);
+      return { x, y };
+    }
+
+    function clearDecoys() {
+      decoys.forEach((d) => d.remove());
+      decoys = [];
+    }
+
+    function spawnDecoys(size) {
+      clearDecoys();
+      if (score < 8) return;
+      const count = score === 9 ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        const d = document.createElement("div");
+        d.className = "decoy";
+        d.textContent = "🎯";
+        d.style.setProperty("--size", `${size}px`);
+        const pos = randomCoords(size);
+        d.style.left = `${pos.x}px`;
+        d.style.top = `${pos.y}px`;
+        d.addEventListener("pointerdown", (e) => {
+          e.stopPropagation();
+          game.classList.remove("shake");
+          void game.offsetWidth;
+          game.classList.add("shake");
+          showTaunt("Ala era momeala!", e.clientX, e.clientY);
+          const np = randomCoords(size);
+          d.style.left = `${np.x}px`;
+          d.style.top = `${np.y}px`;
+        });
+        game.appendChild(d);
+        decoys.push(d);
+      }
+    }
+
+    function placeTarget() {
+      const size = getTargetSize();
+      target.style.setProperty("--size", `${size}px`);
+      const { x, y } = randomCoords(size);
+      target.style.left = `${x}px`;
+      target.style.top = `${y}px`;
+    }
+
+    function spawnBurst(x, y) {
+      for (let i = 0; i < 12; i++) {
+        const p = document.createElement("div");
+        p.className = "particle";
+        const angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
+        const dist = 36 + Math.random() * 44;
+        p.style.left = `${x}px`;
+        p.style.top = `${y}px`;
+        p.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+        p.style.setProperty("--dy", `${Math.sin(angle) * dist}px`);
+        game.appendChild(p);
+        setTimeout(() => p.remove(), 600);
+      }
+    }
+
+    function showTaunt(text, x, y) {
+      messageEl.textContent = text;
+      messageEl.classList.add("taunt");
+      setTimeout(() => messageEl.classList.remove("taunt"), 320);
+
+      if (typeof x === "number" && typeof y === "number") {
+        const tag = document.createElement("div");
+        tag.className = "float-tag";
+        tag.textContent = text;
+        tag.style.left = `${x}px`;
+        tag.style.top = `${y - 12}px`;
+        game.appendChild(tag);
+        setTimeout(() => tag.remove(), 780);
+      }
+    }
+
+    function dodge(clientX, clientY) {
+      const now = performance.now();
+      if (now - lastDodgeAt < 240) return;
+      lastDodgeAt = now;
+      dodgesLeft--;
+      totalDodges++;
+      placeTarget();
+      const taunt = TAUNTS[Math.floor(Math.random() * TAUNTS.length)];
+      showTaunt(taunt, clientX, clientY);
+    }
+
+    // Desktop mouse proximity dodge on levels 7, 8, 9
+    game.addEventListener("mousemove", (e) => {
+      if (score < 7 || score >= GOAL || dodgesLeft <= 0) return;
+      const rect = target.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+      if (dist < rect.width * 0.95) {
+        dodge(cx, cy);
       }
     });
 
-    moveTarget();
-    window.addEventListener('resize', moveTarget);
+    function startStopwatch() {
+      if (startTime !== null) return;
+      startTime = performance.now();
+      timerId = setInterval(() => {
+        const sec = ((performance.now() - startTime) / 1000).toFixed(1);
+        timeText.textContent = `${sec}s`;
+      }, 100);
+    }
+
+    function launchConfetti() {
+      const colors = ["#00ff66", "#ffd166", "#00e5ff", "#ffffff", "#70ffaf"];
+      for (let i = 0; i < 55; i++) {
+        const c = document.createElement("div");
+        c.className = "confetti";
+        c.style.left = `${Math.random() * 100}vw`;
+        c.style.background = colors[i % colors.length];
+        c.style.animationDuration = `${1.8 + Math.random() * 2.2}s`;
+        c.style.animationDelay = `${Math.random() * 0.45}s`;
+        document.body.appendChild(c);
+        setTimeout(() => c.remove(), 4500);
+      }
+    }
+
+    function finishGame() {
+      clearInterval(timerId);
+      clearDecoys();
+      const elapsed = startTime ? ((performance.now() - startTime) / 1000).toFixed(1) : "0.0";
+      const numElapsed = parseFloat(elapsed);
+      const prevBest = loadBest();
+      let isNewBest = false;
+      if (prevBest === null || numElapsed < prevBest) {
+        localStorage.setItem(BEST_KEY, elapsed);
+        isNewBest = true;
+        loadBest();
+      }
+
+      hud.style.display = "none";
+      target.style.display = "none";
+      finalScreen.classList.add("active");
+
+      const jokeFn = JOKES[Math.floor(Math.random() * JOKES.length)];
+      finalJoke.innerHTML = jokeFn(elapsed);
+      finalMetrics.innerHTML = `
+        <span>Timp: <b>${elapsed}s</b>${isNewBest ? " (Record nou!)" : ""}</span>
+        <span>Fente luate: <b>${totalDodges}</b></span>
+        <span>Cel mai bun: <b>${localStorage.getItem(BEST_KEY)}s</b></span>
+      `;
+      launchConfetti();
+    }
+
+    target.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      startStopwatch();
+
+      // On touch devices (or fast clicks), trigger remaining dodges on levels 8-9
+      if (e.pointerType === "touch" && score >= 7 && dodgesLeft > 0) {
+        dodge(e.clientX, e.clientY);
+        return;
+      }
+
+      score++;
+      spawnBurst(e.clientX, e.clientY);
+      scoreText.textContent = `${score} / ${GOAL}`;
+      progressFill.style.width = `${(score / GOAL) * 100}%`;
+
+      if (score >= GOAL) {
+        finishGame();
+        return;
+      }
+
+      // Configure troll dodges for next stage
+      if (score === 7) dodgesLeft = 1;
+      else if (score === 8) dodgesLeft = 2;
+      else if (score === 9) dodgesLeft = 3;
+      else dodgesLeft = 0;
+
+      messageEl.textContent = STAGE_MESSAGES[score] || `Click pe cerc! ${score}/${GOAL}`;
+      placeTarget();
+      spawnDecoys(getTargetSize());
+    });
+
+    replayBtn.addEventListener("click", () => {
+      score = 0;
+      dodgesLeft = 0;
+      totalDodges = 0;
+      startTime = null;
+      clearInterval(timerId);
+      timeText.textContent = "0.0s";
+      scoreText.textContent = `0 / ${GOAL}`;
+      progressFill.style.width = "0%";
+      messageEl.textContent = STAGE_MESSAGES[0];
+      finalScreen.classList.remove("active");
+      hud.style.display = "flex";
+      target.style.display = "flex";
+      placeTarget();
+    });
+
+    window.addEventListener("resize", () => {
+      if (score < GOAL) placeTarget();
+    });
+
+    placeTarget();
   </script>
 </body>
 </html>
